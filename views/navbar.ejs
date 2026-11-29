@@ -157,6 +157,28 @@
     </div>
 </div>
 
+<script>
+    // Logged out (session expired or server restarted): any data request answers 401.
+    // Send the user to the login page instead of leaving the page showing errors.
+    (function () {
+        var toLogin = function () { window.location.href = '/login'; };
+        var nativeFetch = window.fetch;
+        window.fetch = function () {
+            return nativeFetch.apply(this, arguments).then(function (res) {
+                if (res.status === 401) toLogin();
+                return res;
+            });
+        };
+        document.addEventListener('DOMContentLoaded', function () {
+            if (window.jQuery) {
+                jQuery(document).ajaxError(function (e, xhr) {
+                    if (xhr.status === 401) toLogin();
+                });
+            }
+        });
+    })();
+</script>
+
 <!-- Right icon bar: quick links -->
 <div class="right_icon_bar">
     <ul>

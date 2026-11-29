@@ -4,11 +4,14 @@ const bcrypt = require('bcrypt');
 const session = require('express-session');
 
 exports.checkAuth = (req, res, next) => {
-    if (!req.session || !req.session.login) {
-        res.render('login');
-    } else {
-        next();
-    }
+    if (req.session && req.session.login) return next();
+
+    // Opening a page in the browser: show the login form. Background data requests
+    // (fetch/AJAX) get a 401 instead, so the page can send the user to log in rather
+    // than failing on login-page HTML (e.g. after a server restart clears sessions).
+    const opensPage = req.method === 'GET' && /text\/html/.test(req.get('Accept') || '');
+    if (opensPage) return res.render('login');
+    res.status(401).json({ success: false, error: 'Your session has expired. Please log in again.' });
 };
 
 exports.createUser = async (req, res) => {

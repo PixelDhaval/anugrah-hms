@@ -252,6 +252,7 @@
                                                 &lt;p&gt;&lt;strong&gt;QT interval:&lt;/strong&gt; &lt;/p&gt;
                                                 &lt;p&gt;&lt;strong&gt;Conclusion:&lt;/strong&gt; &lt;/p&gt;
                                             </textarea>
+                                                <button type="button" class="btn btn-outline-primary btn-sm mt-2" data-cardio-print="ecg" data-editor="electro_cg"><i class="fa fa-print"></i> Print ECG Report</button>
                                             </div>
                                         </div>
                                         <div class="mb-3">
@@ -278,6 +279,7 @@
                                                 &lt;p&gt;&lt;strong&gt;Doppler Findings:&lt;/strong&gt; Normal blood flow velocities, no significant gradient&lt;/p&gt;
                                                 &lt;p&gt;&lt;strong&gt;Conclusion:&lt;/strong&gt; Normal echocardiogram with no significant abnormalities&lt;/p&gt;
                                             </textarea>
+                                                <button type="button" class="btn btn-outline-primary btn-sm mt-2" data-cardio-print="echo" data-editor="echo_cg"><i class="fa fa-print"></i> Print Echo Report</button>
 
                                             </div>
                                         </div>
@@ -412,9 +414,24 @@
     <script src="../dist/assets/js/select2.min.js"></script>
 
     <script src="/js/simple-rte.js"></script>
+    <script src="/js/cardio-report-print.js"></script>
     <script>
         var editor1 = new RichTextEditor("#electro_cg", { toolbar: "basic" });
         var editor2 = new RichTextEditor("#echo_cg", { toolbar: "basic" });
+        const ecgTemplate = editor1.getHTMLCode();
+        const echoTemplate = editor2.getHTMLCode();
+        // Ticking the box swaps the one-line field for the full report editor (as on Create Prescription)
+        function bindCardioToggle(checkId, editorBoxId, shortBoxId) {
+            const check = document.getElementById(checkId);
+            const sync = () => {
+                document.getElementById(editorBoxId).classList.toggle('d-none', !check.checked);
+                document.getElementById(shortBoxId).classList.toggle('d-none', check.checked);
+            };
+            check.addEventListener('change', sync);
+            return (on) => { check.checked = on; sync(); };
+        }
+        const showEcgEditor = bindCardioToggle('electro_cg_check', 'electro_cg_container', 'electro_cg_1_container');
+        const showEchoEditor = bindCardioToggle('echo_cg_check', 'echo_cg_container', 'echo_cg_1_container');
         document.getElementById('bp').addEventListener('input', function (e) {
             let value = e.target.value.replace(/\D/g, ''); // Remove non-digit characters
             if (value.length > 3) {
@@ -1060,8 +1077,13 @@
                 if (habitsArray.includes("Tobacco")) {
                     document.getElementById("tobacco").classList.add("active");
                 }
-                editor1.setHTMLCode(data.prescription.electro_cg);
-                editor2.setHTMLCode(data.prescription.echo_cg);
+                // An empty saved report keeps the default template, so ticking the box gives the usual headings
+                const hasText = (html) => { const d = document.createElement('div'); d.innerHTML = html || ''; return d.textContent.trim() !== ''; };
+                if (hasText(data.prescription.electro_cg)) editor1.setHTMLCode(data.prescription.electro_cg);
+                if (hasText(data.prescription.echo_cg)) editor2.setHTMLCode(data.prescription.echo_cg);
+                // Open the report editor when the saved report has findings, not just the empty template
+                showEcgEditor(hasCardioFindings(data.prescription.electro_cg, ecgTemplate));
+                showEchoEditor(hasCardioFindings(data.prescription.echo_cg, echoTemplate));
                 if (data.appointments.length > 0) {
                     const complaints = data.appointments[0];
                     const patientComplaints = complaints
