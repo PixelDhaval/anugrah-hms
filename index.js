@@ -1,5 +1,6 @@
 const path = require('path');
 const express = require('express');
+const compression = require('compression');
 const bodyParser = require('body-parser');
 const dotenv = require('dotenv');
 const session = require('express-session');
@@ -29,6 +30,8 @@ const prescriptionTemplateRoutes = require('./routes/prescriptionTemplateRoutes'
 const medicineMergeRoutes = require('./routes/medicineMergeRoutes');
 
 const app = express();
+// gzip responses: pages and vendor bundles shrink ~4x, which matters for PCs on the LAN
+app.use(compression());
 app.use(methodOverride('_method'));
 
 // Set up session middleware
@@ -50,8 +53,16 @@ app.use(fileUpload());
 app.set('views', path.join(__dirname, 'views'));
 app.set('view engine', 'ejs');
 
-// Static files middleware
-app.use(express.static(path.join(__dirname, 'public')));
+// Static files middleware.
+// Vendor folders never change between releases, so browsers may reuse them for a week
+// instead of re-checking every file on every page. Our own /js and /css keep the default
+// (re-validated each load) so edits show up straight away.
+const publicDir = path.join(__dirname, 'public');
+const vendorCache = { maxAge: '7d' };
+app.use('/dist', express.static(path.join(publicDir, 'dist'), vendorCache));
+app.use('/fonts', express.static(path.join(publicDir, 'fonts'), vendorCache));
+app.use('/richtexteditor', express.static(path.join(publicDir, 'richtexteditor'), vendorCache));
+app.use(express.static(publicDir));
 
 // Lets the shared navbar highlight the current page
 app.use((req, res, next) => {

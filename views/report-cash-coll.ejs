@@ -32,14 +32,16 @@
             href="../dist/assets/css/tabulator_bootstrap5.css"
         />
         <!-- Required for the PDF download -->
-        <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-        <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.25/jspdf.plugin.autotable.min.js"></script>
+        <script defer src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+        <script defer src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.25/jspdf.plugin.autotable.min.js"></script>
 
         <style>
             .tabulator {
                 font-size: 12px;
                 text-align: center;
             }
+            .top_widget .number { font-variant-numeric: tabular-nums; }
+            .top_widget .content { padding-right: 56px; } /* keep long titles clear of the icon */
         </style>
     </head>
 
@@ -90,6 +92,45 @@
                             </div>
                         </div>
                     </div>
+                    <!-- Totals for the selected date and payment mode -->
+                    <div class="row clearfix">
+                        <div class="col-lg-4 col-md-6">
+                            <div class="card top_widget">
+                                <div class="body">
+                                    <div class="icon"><i class="fa fa-inr"></i></div>
+                                    <div class="content">
+                                        <div class="text mb-2 text-uppercase">Total received</div>
+                                        <h4 class="number mb-0" id="statReceived">–</h4>
+                                        <small class="text-muted" id="statReceivedNote">&nbsp;</small>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-lg-4 col-md-6">
+                            <div class="card top_widget">
+                                <div class="body">
+                                    <div class="icon"><i class="fa fa-file-text-o"></i></div>
+                                    <div class="content">
+                                        <div class="text mb-2 text-uppercase">Billed amount</div>
+                                        <h4 class="number mb-0" id="statBilled">–</h4>
+                                        <small class="text-muted" id="statBilledNote">&nbsp;</small>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-lg-4 col-md-12">
+                            <div class="card top_widget">
+                                <div class="body">
+                                    <div class="icon"><i class="fa fa-list-ol"></i></div>
+                                    <div class="content">
+                                        <div class="text mb-2 text-uppercase">Bills</div>
+                                        <h4 class="number mb-0" id="statBills">–</h4>
+                                        <small class="text-muted" id="statBillsNote">&nbsp;</small>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
                     <div class="row clearfix">
                         <div class="col-md-12">
                             <div class="card patients-list">
@@ -106,6 +147,16 @@
                                                 id="monthPicker"
                                             />
                                         </div>
+                                        <div class="col-lg-4 col-md-4 mb-4">
+                                            <label for="modeFilter">Payment Method</label>
+                                            <select class="form-control" id="modeFilter">
+                                                <option value="">All methods</option>
+                                                <option value="CASH">Cash</option>
+                                                <option value="UPI">UPI</option>
+                                                <option value="CARD">Card</option>
+                                                <option value="NONE">Not recorded</option>
+                                            </select>
+                                        </div>
                                     </div>
                                     <div id="opd-table"></div>
                                 </div>
@@ -119,11 +170,7 @@
         <!--Javascript-->
         <script src="../dist/assets/bundles/libscripts.bundle.js"></script>
         <script src="../dist/assets/bundles/vendorscripts.bundle.js"></script>
-        <!-- page vendor js file -->
-        <script src="../dist/assets/bundles/apexcharts.bundle.js"></script>
-        <!-- page js file -->
         <script src="../dist/assets/bundles/mainscripts.bundle.js"></script>
-        <script src="../../js/hospital/index.js"></script>
         <script src="../dist/assets/js/bootstrap.bundle.min.js"></script>
         <script src="../dist/assets/js/tabulator.min.js"></script>
         <script>
@@ -216,6 +263,40 @@ document.addEventListener("DOMContentLoaded", () => {
                     ],
                 });
 
+                const money = (n) =>
+                    "₹" + n.toLocaleString("en-IN", { maximumFractionDigits: 2 });
+                const amount = (v) => parseFloat(v) || 0;
+                const modeSelect = document.getElementById("modeFilter");
+                const modeLabel = () =>
+                    modeSelect.value ? modeSelect.options[modeSelect.selectedIndex].text : "All methods";
+
+                // Widget totals follow whatever rows the payment method filter leaves in the table.
+                function updateWidgets() {
+                    const rows = table.getData("active");
+                    const received = rows.reduce((s, r) => s + amount(r.recieved), 0);
+                    const billed = rows.reduce((s, r) => s + amount(r.total), 0);
+                    const pending = rows.filter((r) => r.status !== "completed").length;
+                    const note = `${modeLabel()} · ${$("#monthPicker").val()}`;
+
+                    document.getElementById("statReceived").textContent = money(received);
+                    document.getElementById("statReceivedNote").textContent = note;
+                    document.getElementById("statBilled").textContent = money(billed);
+                    document.getElementById("statBilledNote").textContent =
+                        billed > received ? `${money(billed - received)} yet to be received` : note;
+                    document.getElementById("statBills").textContent = rows.length.toLocaleString("en-IN");
+                    document.getElementById("statBillsNote").textContent =
+                        pending ? `${pending} not fully paid` : note;
+                }
+
+                function applyModeFilter() {
+                    const mode = modeSelect.value;
+                    if (!mode) table.clearFilter();
+                    else if (mode === "NONE") table.setFilter((row) => !row.mode);
+                    else table.setFilter("mode", "=", mode);
+                    updateWidgets();
+                }
+                modeSelect.addEventListener("change", applyModeFilter);
+
                 $("#monthPicker").change(() => {
                     const selectedMonth = $("#monthPicker").val();
                     var data = {
@@ -231,7 +312,7 @@ document.addEventListener("DOMContentLoaded", () => {
                         .then((response) => response.json())
                         .then((data) => {
                             if (data.success) {
-                                table.setData(data.data);
+                                table.setData(data.data).then(applyModeFilter);
                             } else {
                                 alert("Error fetching data");
                             }
@@ -241,15 +322,17 @@ document.addEventListener("DOMContentLoaded", () => {
 
                 document.getElementById("download-pdf").addEventListener("click", function () {
                     const day = $("#monthPicker").val();
-                    table.download("pdf", `cash_collection_${day}.pdf`, {
+                    const suffix = modeSelect.value ? `_${modeSelect.value.toLowerCase()}` : "";
+                    table.download("pdf", `cash_collection_${day}${suffix}.pdf`, {
                         orientation: "portrait",
-                        title: `Daily Cash Collection - ${day}`,
+                        title: `Daily Cash Collection - ${day} (${modeLabel()})`,
                     });
                 });
 
                 document.getElementById("download-excel").addEventListener("click", function () {
                     const day = $("#monthPicker").val();
-                    table.download("csv", `cash_collection_${day}.csv`, {
+                    const suffix = modeSelect.value ? `_${modeSelect.value.toLowerCase()}` : "";
+                    table.download("csv", `cash_collection_${day}${suffix}.csv`, {
                         delimiter: ",",
                         bom: true, // so Excel reads the file as UTF-8
                     });

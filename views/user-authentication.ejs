@@ -193,11 +193,7 @@
     <!-- Javascript -->
     <script src="../dist/assets/bundles/libscripts.bundle.js"></script>
     <script src="../dist/assets/bundles/vendorscripts.bundle.js"></script>
-    <!-- page vendor js file -->
-    <script src="../dist/assets/bundles/apexcharts.bundle.js"></script>
-    <!-- page js file -->
     <script src="../dist/assets/bundles/mainscripts.bundle.js"></script>
-    <script src="../../dist/assets/js/hospital/index.js"></script>
     <script src="../dist/assets/js/bootstrap.bundle.min.js"></script>
     <script src="../dist/assets/js/tabulator.min.js"></script>
    <!-- Frontend script -->
@@ -357,7 +353,6 @@ document.addEventListener("DOMContentLoaded", () => {
             .then(response => response.json())
             .then(data => {
                 if (data.success) {
-                    alert("User Updated Successfully!");
                     fetchUsers();
                 } else {
                     alert("Failed to Update User!");
@@ -420,7 +415,6 @@ document.addEventListener("DOMContentLoaded", () => {
         .then(response => response.json())
         .then(data => {
             if (data.success) {
-                alert('Password changed successfully!');
             } else {
                 console.error('Failed to change password:', data.message);
             }
